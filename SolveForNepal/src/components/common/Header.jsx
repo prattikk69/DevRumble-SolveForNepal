@@ -5,7 +5,7 @@ import {
   Menu,
   ShieldCheck,
   Plus,
-  Lock,
+  LogOut,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -17,7 +17,8 @@ export const Header = ({ onMobileMenuToggle }) => {
     issues,
     openIssueDetail,
     navigateToAdmin,
-    adminAuth,
+    user,
+    logoutAdmin,
   } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -120,25 +121,15 @@ export const Header = ({ onMobileMenuToggle }) => {
           <span>+ Report Issue</span>
         </button>
 
-        {/* Dedicated Admin Portal Link Button */}
-        <button
-          id="headerAdminPortalLink"
-          onClick={() => navigateToAdmin('overview')}
-          className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 shadow-xs transition-all"
-          title="Access Municipal Officer & Admin Command Desk"
-        >
-          {adminAuth?.isAuthenticated ? (
-            <>
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden sm:inline">Admin Panel</span>
-            </>
-          ) : (
-            <>
-              <Lock className="w-3.5 h-3.5 text-red-400" />
-              <span className="hidden sm:inline">Admin Portal</span>
-            </>
-          )}
-        </button>
+        {user?.role === 'admin' && (
+          <button
+            onClick={() => navigateToAdmin('overview')}
+            className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 shadow-xs transition-all"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">Admin Panel</span>
+          </button>
+        )}
 
         {/* Notifications Bell */}
         <button
@@ -158,16 +149,14 @@ export const Header = ({ onMobileMenuToggle }) => {
           )}
         </button>
 
-        {/* Citizen Mini Avatar */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-full overflow-hidden border border-slate-200 bg-slate-100">
-            <img
-              src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&auto=format&fit=crop&q=80"
-              alt="Citizen Profile"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        </div>
+        <button
+          onClick={logoutAdmin}
+          className="p-2 rounded-lg text-red-500 hover:bg-red-50 transition-colors ml-2 flex items-center gap-1"
+          title="Logout"
+        >
+          <LogOut className="w-5 h-5" />
+          <span className="hidden md:inline text-xs font-medium">Logout</span>
+        </button>
       </div>
     </header>
   );

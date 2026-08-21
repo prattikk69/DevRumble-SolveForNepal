@@ -10,20 +10,23 @@ import {
 import { useApp } from '../../context/AppContext';
 
 export const MobileNav = () => {
-  const { currentView, setCurrentView, navigateToAdmin, adminAuth } = useApp();
+  const { currentView, setCurrentView, navigateToAdmin, user } = useApp();
 
   const navItems = [
     { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
     { id: 'explore-map', label: 'Map', icon: MapPin },
     { id: 'report-issue', label: 'Report', icon: PlusCircle, isMain: true },
     { id: 'my-reports', label: 'Reports', icon: FileText },
-    {
+  ];
+  
+  if (user?.role === 'admin') {
+    navItems.push({
       id: 'admin',
       label: 'Admin',
-      icon: adminAuth?.isAuthenticated ? ShieldCheck : Lock,
+      icon: ShieldCheck,
       isAdmin: true,
-    },
-  ];
+    });
+  }
 
   const handleClick = (item) => {
     if (item.isAdmin) {

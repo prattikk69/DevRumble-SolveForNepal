@@ -13,7 +13,7 @@ import {
 import { useApp } from '../../context/AppContext';
 
 export const Sidebar = ({ className = '', onNavigate }) => {
-  const { currentView, setCurrentView, navigateToAdmin, adminAuth } = useApp();
+  const { currentView, setCurrentView, navigateToAdmin, user } = useApp();
 
   const citizenNavItems = [
     {
@@ -132,31 +132,27 @@ export const Sidebar = ({ className = '', onNavigate }) => {
       {/* Ward Hotline & Municipal Admin Entry Footer */}
       <div className="space-y-3 pt-4 border-t border-slate-100">
         {/* Admin Portal Gateway Card */}
-        <div
-          id="adminGatewayFooterCard"
-          onClick={handleGoToAdmin}
-          className="bg-slate-900 text-white p-3 rounded-xl cursor-pointer hover:bg-slate-800 transition-all border border-slate-800 shadow-sm group"
-        >
-          <div className="flex items-center justify-between text-xs font-semibold mb-1">
-            <span className="flex items-center gap-1.5 text-red-400 font-bold">
-              {adminAuth?.isAuthenticated ? (
+        {user?.role === 'admin' && (
+          <div
+            id="adminGatewayFooterCard"
+            onClick={handleGoToAdmin}
+            className="bg-slate-900 text-white p-3 rounded-xl cursor-pointer hover:bg-slate-800 transition-all border border-slate-800 shadow-sm group"
+          >
+            <div className="flex items-center justify-between text-xs font-semibold mb-1">
+              <span className="flex items-center gap-1.5 text-red-400 font-bold">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              ) : (
-                <Lock className="w-3.5 h-3.5 text-red-400" />
-              )}
-              <span>Municipal Admin Portal</span>
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                <span>Municipal Admin Portal</span>
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+            <p className="text-[11px] text-slate-300">
+              {`Signed in as ${user.name}`}
+            </p>
+            <div className="text-[10px] text-slate-400 mt-1 font-mono">
+              URL: #/admin
+            </div>
           </div>
-          <p className="text-[11px] text-slate-300">
-            {adminAuth?.isAuthenticated
-              ? `Signed in as ${adminAuth.adminUser?.name}`
-              : 'Ward officer & dispatch login'}
-          </p>
-          <div className="text-[10px] text-slate-400 mt-1 font-mono">
-            URL: #/admin
-          </div>
-        </div>
+        )}
 
         {/* Kathmandu Hotline */}
         <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200">

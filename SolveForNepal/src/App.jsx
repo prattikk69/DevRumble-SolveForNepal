@@ -11,6 +11,7 @@ import { MyReports } from './components/reports/MyReports';
 import { IssueDetail } from './components/detail/IssueDetail';
 import { HowItWorks } from './components/info/HowItWorks';
 import { AdminLayout } from './components/admin/AdminLayout';
+import { LoginPage } from './components/auth/LoginPage';
 
 const CitizenLayout = () => {
   const { currentView, setCurrentView } = useApp();
@@ -80,7 +81,15 @@ const CitizenLayout = () => {
 };
 
 const RootRouter = () => {
-  const { portal, navigateToCitizen } = useApp();
+  const { portal, navigateToCitizen, user, loadingAuth } = useApp();
+
+  if (loadingAuth) {
+    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  }
+
+  if (!user) {
+    return <LoginPage />;
+  }
 
   if (portal === 'admin') {
     return <AdminLayout onExitToCitizen={() => navigateToCitizen('dashboard')} />;

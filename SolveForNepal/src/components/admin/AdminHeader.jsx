@@ -14,7 +14,7 @@ import {
 import { useApp } from '../../context/AppContext';
 
 export const AdminHeader = ({ onMobileMenuToggle, onExitToCitizen }) => {
-  const { adminUser, logoutAdmin, stats, issues, setSelectedIssueId, setAdminView } = useApp();
+  const { user, logoutAdmin, stats, issues, setSelectedIssueId, setAdminView } = useApp();
 
   const handleLogout = () => {
     if (window.confirm('Are you sure you want to sign out of the Municipal Admin Panel?')) {
@@ -77,10 +77,10 @@ export const AdminHeader = ({ onMobileMenuToggle, onExitToCitizen }) => {
         {/* Admin Officer Profile Card */}
         <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
           <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-700 bg-slate-800 flex items-center justify-center">
-            {adminUser?.avatar ? (
+            {user?.avatar ? (
               <img
-                src={adminUser.avatar}
-                alt={adminUser.name}
+                src={user.avatar}
+                alt={user.name}
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -91,14 +91,14 @@ export const AdminHeader = ({ onMobileMenuToggle, onExitToCitizen }) => {
           <div className="hidden md:block text-left">
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-bold text-slate-200 leading-tight">
-                {adminUser?.name || 'Officer Ramesh'}
+                {user?.name || 'Officer Ramesh'}
               </span>
               <span className="text-[9px] font-mono font-bold bg-red-900/60 text-red-300 px-1 py-0.2 rounded border border-red-800">
-                {adminUser?.role || 'Admin'}
+                {user?.role || 'Admin'}
               </span>
             </div>
             <p className="text-[10px] text-slate-400 leading-tight truncate max-w-[140px]">
-              {adminUser?.department || 'KMC Command'}
+              {user?.department || 'KMC Command'}
             </p>
           </div>
         </div>

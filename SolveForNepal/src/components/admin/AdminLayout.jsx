@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { AdminHeader } from './AdminHeader';
 import { AdminSidebar } from './AdminSidebar';
-import { AdminLogin } from './AdminLogin';
 import { MunicipalityOverview } from '../overview/MunicipalityOverview';
 import { ResponderPanel } from '../responder/ResponderPanel';
 import { AdminMap } from './AdminMap';
@@ -11,12 +10,20 @@ import { AdminSettings } from './AdminSettings';
 import { IssueDetail } from '../detail/IssueDetail';
 
 export const AdminLayout = ({ onExitToCitizen }) => {
-  const { adminAuth, adminView, setAdminView } = useApp();
+  const { user, adminView, setAdminView } = useApp();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // If not authenticated, render the secure Admin Login portal
-  if (!adminAuth?.isAuthenticated) {
-    return <AdminLogin onBackToCitizen={onExitToCitizen} />;
+  // If not admin, do not allow this layout
+  if (user?.role !== 'admin') {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-bold mb-2">Access Denied</h2>
+          <p>You do not have administrative privileges.</p>
+          <button onClick={onExitToCitizen} className="mt-4 text-emerald-600 underline">Return to Citizen Portal</button>
+        </div>
+      </div>
+    );
   }
 
   const renderAdminView = () => {

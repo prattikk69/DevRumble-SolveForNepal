@@ -1,4 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { collection, onSnapshot, addDoc, updateDoc, doc, setDoc, arrayUnion, getDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 import {
   INITIAL_ISSUES,
   INITIAL_NOTIFICATIONS,
@@ -9,42 +12,6 @@ const AppContext = createContext(null);
 
 const STORAGE_KEY_ISSUES = 'solve_nepal_issues_v2';
 const STORAGE_KEY_NOTIFS = 'solve_nepal_notifs_v2';
-const STORAGE_KEY_ROLE = 'solve_nepal_role_v2';
-const STORAGE_KEY_ADMIN_AUTH = 'solve_nepal_admin_auth_v2';
-
-// Known admin accounts for authenticating officers
-const ADMIN_ACCOUNTS = [
-  {
-    email: 'admin@kathmandu.gov.np',
-    password: 'nepal2025',
-    name: 'Municipal Authority Officer',
-    role: 'Super Admin',
-    department: 'KMC Central Executive Office',
-    badgeNumber: 'KMC-EXEC-001',
-    avatar:
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-  },
-  {
-    email: 'ramesh.ward10@kathmandu.gov.np',
-    password: 'officer123',
-    name: 'Ramesh Shrestha',
-    role: 'Field Dispatcher',
-    department: 'Ward 10 Quick Response Unit',
-    badgeNumber: 'KMC-W10-042',
-    avatar:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
-  },
-  {
-    email: 'sunita.waste@kmc.gov.np',
-    password: 'waste2025',
-    name: 'Sunita Gurung',
-    role: 'Sanitation Officer',
-    department: 'Environment & Waste Dept',
-    badgeNumber: 'KMC-ENV-018',
-    avatar:
-      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80',
-  },
-];
 
 export const AppProvider = ({ children }) => {
   // Check initial portal from URL
@@ -75,82 +42,89 @@ export const AppProvider = ({ children }) => {
   // Citizen Subview: 'dashboard' | 'explore-map' | 'report-issue' | 'my-reports' | 'issue-detail' | 'how-it-works'
   const [currentView, setCurrentView] = useState('dashboard');
 
-  // Admin Authentication State
-  const [adminAuth, setAdminAuth] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_ADMIN_AUTH);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.isAuthenticated && parsed?.adminUser) {
-          return parsed;
-        }
-      }
-    } catch {
-      // fallback
-    }
-    return {
-      isAuthenticated: false,
-      adminUser: null,
-    };
-  });
+  // Firebase Auth State
+  const [user, setUser] = useState(null);
+  const [currentRole, setCurrentRole] = useState('citizen');
+  const [loadingAuth, setLoadingAuth] = useState(true);
 
-  const [currentRole, setCurrentRole] = useState(() => {
-    return localStorage.getItem(STORAGE_KEY_ROLE) || 'citizen';
-  });
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        try {
+          const userDoc = await getDoc(doc(db, 'users', firebaseUser.uid));
+          const role = userDoc.exists() ? userDoc.data().role : 'citizen';
+          setUser({
+            ...firebaseUser,
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            name: firebaseUser.displayName || (userDoc.exists() ? userDoc.data().name : 'User'),
+            role: role
+          });
+          setCurrentRole(role);
+          if (role === 'admin') {
+            setPortal('admin');
+            if (window.location.hash === '#/' || window.location.hash === '') {
+              window.location.hash = '#/admin/overview';
+            }
+          }
+        } catch (error) {
+          console.error("Error fetching user role from Firestore:", error);
+          setUser({
+            ...firebaseUser,
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            name: firebaseUser.displayName || 'User',
+            role: 'citizen'
+          });
+          setCurrentRole('citizen');
+        }
+      } else {
+        setUser(null);
+        setCurrentRole('citizen');
+      }
+      setLoadingAuth(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const logoutAdmin = async () => {
+    await signOut(auth);
+    setPortal('citizen');
+    window.location.hash = '#/';
+  };
+
 
   // Data State
-  const [issues, setIssues] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_ISSUES);
-      return saved ? JSON.parse(saved) : INITIAL_ISSUES;
-    } catch {
-      return INITIAL_ISSUES;
-    }
-  });
+  const [issues, setIssues] = useState([]);
+  const [notifications, setNotifications] = useState([]);
 
-  const [notifications, setNotifications] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_NOTIFS);
-      return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
-    } catch {
-      return INITIAL_NOTIFICATIONS;
-    }
-  });
+  useEffect(() => {
+    if (!user) return;
+    const unsubscribeIssues = onSnapshot(collection(db, 'issues'), (snapshot) => {
+      const fetchedIssues = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+      setIssues(fetchedIssues.sort((a, b) => new Date(b.reportedAt) - new Date(a.reportedAt)));
+    }, (error) => {
+      console.error("Error fetching issues:", error);
+    });
+    
+    const unsubscribeNotifs = onSnapshot(collection(db, 'users', user.uid, 'notifications'), (snapshot) => {
+      const fetchedNotifs = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+      setNotifications(fetchedNotifs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)));
+    }, (error) => {
+      console.error("Error fetching notifications:", error);
+    });
+    
+    return () => {
+      unsubscribeIssues();
+      unsubscribeNotifs();
+    };
+  }, [user]);
 
   // Selected Detail & Map Pin State
   const [selectedIssueId, setSelectedIssueId] = useState(null);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('all');
   const [userLocation, setUserLocation] = useState('Baneshwor, Kathmandu');
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-
-  // Sync Data to LocalStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_ISSUES, JSON.stringify(issues));
-    } catch (e) {
-      console.error('Failed to sync issues:', e);
-    }
-  }, [issues]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_NOTIFS, JSON.stringify(notifications));
-    } catch (e) {
-      console.error('Failed to sync notifications:', e);
-    }
-  }, [notifications]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_ROLE, currentRole);
-  }, [currentRole]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_ADMIN_AUTH, JSON.stringify(adminAuth));
-    } catch (e) {
-      console.error('Failed to sync admin auth:', e);
-    }
-  }, [adminAuth]);
 
   // URL Hash Synchronizer
   useEffect(() => {
@@ -189,53 +163,6 @@ export const AppProvider = ({ children }) => {
     window.location.hash = subview === 'dashboard' ? '#/' : `#/${subview}`;
   }, []);
 
-  // Admin Authentication Actions
-  const loginAdmin = (email, password) => {
-    const normalizedEmail = (email || '').trim().toLowerCase();
-    const account = ADMIN_ACCOUNTS.find(
-      (acc) =>
-        acc.email.toLowerCase() === normalizedEmail &&
-        acc.password === (password || '').trim()
-    );
-
-    if (account) {
-      const authData = {
-        isAuthenticated: true,
-        adminUser: {
-          email: account.email,
-          name: account.name,
-          role: account.role,
-          department: account.department,
-          badgeNumber: account.badgeNumber,
-          avatar: account.avatar,
-          token: `KMC-AUTH-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-          loginTime: new Date().toISOString(),
-        },
-      };
-      setAdminAuth(authData);
-      setCurrentRole('admin');
-      return { success: true };
-    } else {
-      return {
-        success: false,
-        message: 'Invalid official credentials. Use demo email & password provided.',
-      };
-    }
-  };
-
-  const logoutAdmin = () => {
-    setAdminAuth({
-      isAuthenticated: false,
-      adminUser: null,
-    });
-    setCurrentRole('citizen');
-    try {
-      localStorage.removeItem(STORAGE_KEY_ADMIN_AUTH);
-    } catch {
-      // ignore
-    }
-  };
-
   // Derived selected issue
   const selectedIssue =
     issues.find((issue) => issue.id === selectedIssueId) || null;
@@ -264,14 +191,13 @@ export const AppProvider = ({ children }) => {
   };
 
   // Actions
-  const addNewIssue = (issueInput) => {
+  const addNewIssue = async (issueInput) => {
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const trackingPrefix =
-      issueInput.municipality.includes('Lalitpur') ? 'LMC' : 'KMC';
+      (issueInput.municipality || '').includes('Lalitpur') ? 'LMC' : 'KMC';
     const trackingNumber = `${trackingPrefix}-2025-${randomSuffix}`;
 
     const newIssue = {
-      id: `issue-${Date.now()}`,
       trackingNumber,
       title: issueInput.title,
       description: issueInput.description,
@@ -283,7 +209,8 @@ export const AppProvider = ({ children }) => {
       ward: issueInput.ward,
       municipality: issueInput.municipality,
       reportedAt: new Date().toISOString(),
-      reporterName: issueInput.reporterName || 'Citizen User',
+      reporterName: user?.name || 'Citizen User',
+      reporterId: user?.uid || '',
       reporterPhone: issueInput.reporterPhone || '+977 9841234567',
       images:
         issueInput.images && issueInput.images.length > 0
@@ -292,7 +219,6 @@ export const AppProvider = ({ children }) => {
               'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800&auto=format&fit=crop&q=80',
             ],
       upvotes: 1,
-      hasUpvoted: true,
       impactScore:
         issueInput.severity === 'critical'
           ? 88
@@ -307,207 +233,150 @@ export const AppProvider = ({ children }) => {
           step: 1,
           label: 'Report Submitted',
           status: 'pending',
-          timestamp: 'Just now',
+          timestamp: new Date().toISOString(),
           isCompleted: true,
           isCurrent: true,
           notes: 'Received via Sajilo Nepal Citizen Portal with GPS validation.',
         },
-        {
-          step: 2,
-          label: 'Ward Desk Review',
-          status: 'under_review',
-          isCompleted: false,
-        },
-        {
-          step: 3,
-          label: 'Dispatched to Officer',
-          status: 'assigned',
-          isCompleted: false,
-        },
-        {
-          step: 4,
-          label: 'Field Resolution',
-          status: 'in_progress',
-          isCompleted: false,
-        },
-        {
-          step: 5,
-          label: 'Resolution Verified',
-          status: 'resolved',
-          isCompleted: false,
-        },
+        { step: 2, label: 'Ward Desk Review', status: 'under_review', isCompleted: false },
+        { step: 3, label: 'Dispatched to Officer', status: 'assigned', isCompleted: false },
+        { step: 4, label: 'Field Resolution', status: 'in_progress', isCompleted: false },
+        { step: 5, label: 'Resolution Verified', status: 'resolved', isCompleted: false },
       ],
       activityLogs: [
         {
           id: `log-${Date.now()}`,
           title: 'Ticket Created',
-          timestamp: 'Just now',
-          author: issueInput.reporterName || 'Citizen',
+          timestamp: new Date().toISOString(),
+          author: user?.name || 'Citizen',
           details: 'Reported with attached photographic proof and coordinates.',
         },
       ],
     };
 
-    setIssues((prev) => [newIssue, ...prev]);
+    const docRef = await addDoc(collection(db, 'issues'), newIssue);
 
     // Create confirmation notification
-    const newNotif = {
-      id: `notif-${Date.now()}`,
-      title: 'Ticket Submitted Successfully',
-      message: `Your report #${trackingNumber} (${newIssue.title}) has been registered with ${newIssue.municipality}.`,
-      timestamp: 'Just now',
-      isRead: false,
-      type: 'status_change',
-      relatedIssueId: newIssue.id,
-    };
-    setNotifications((prev) => [newNotif, ...prev]);
+    if (user?.uid) {
+      await addDoc(collection(db, 'users', user.uid, 'notifications'), {
+        title: 'Ticket Submitted Successfully',
+        message: `Your report #${trackingNumber} (${newIssue.title}) has been registered.`,
+        timestamp: new Date().toISOString(),
+        isRead: false,
+        type: 'status_change',
+        relatedIssueId: docRef.id,
+      });
+    }
 
-    return newIssue;
+    return { ...newIssue, id: docRef.id };
   };
 
-  const updateIssueStatus = (
+  const updateIssueStatus = async (
     issueId,
     newStatus,
     note,
     resolutionPhoto
   ) => {
-    setIssues((prev) =>
-      prev.map((issue) => {
-        if (issue.id !== issueId) return issue;
-
-        const updatedTimeline = issue.timeline.map((step) => {
-          if (newStatus === 'under_review' && step.step <= 2) {
-            return {
-              ...step,
-              isCompleted: true,
-              isCurrent: step.step === 2,
-              timestamp: step.timestamp || 'Just now',
-              notes: note || step.notes,
-            };
-          }
-          if (newStatus === 'assigned' && step.step <= 3) {
-            return {
-              ...step,
-              isCompleted: true,
-              isCurrent: step.step === 3,
-              timestamp: step.timestamp || 'Just now',
-              notes: note || step.notes,
-            };
-          }
-          if (newStatus === 'in_progress' && step.step <= 4) {
-            return {
-              ...step,
-              isCompleted: true,
-              isCurrent: step.step === 4,
-              timestamp: step.timestamp || 'Just now',
-              notes: note || step.notes,
-            };
-          }
-          if (newStatus === 'resolved') {
-            return {
-              ...step,
-              isCompleted: true,
-              isCurrent: step.step === 5,
-              timestamp: step.timestamp || 'Just now',
-              notes: note || step.notes,
-            };
-          }
-          return step;
-        });
-
-        const newLog = {
-          id: `log-${Date.now()}`,
-          title: `Status Changed to ${newStatus.replace('_', ' ').toUpperCase()}`,
-          timestamp: 'Just now',
-          author: adminAuth?.adminUser?.name || 'Municipal Officer',
-          details: note || `Ticket updated to ${newStatus}.`,
-        };
-
-        return {
-          ...issue,
-          status: newStatus,
-          resolutionNotes:
-            newStatus === 'resolved' ? note || issue.resolutionNotes : issue.resolutionNotes,
-          resolutionPhoto: resolutionPhoto || issue.resolutionPhoto,
-          timeline: updatedTimeline,
-          activityLogs: [newLog, ...issue.activityLogs],
-        };
-      })
-    );
-
-    // Notify citizen
     const targetIssue = issues.find((i) => i.id === issueId);
-    if (targetIssue) {
-      setNotifications((prev) => [
-        {
-          id: `notif-${Date.now()}`,
-          title: `Status Update: ${targetIssue.trackingNumber}`,
-          message: `Ticket "${targetIssue.title}" status changed to ${newStatus
-            .replace('_', ' ')
-            .toUpperCase()}. ${note || ''}`,
-          timestamp: 'Just now',
-          isRead: false,
-          type: newStatus === 'resolved' ? 'resolution' : 'status_change',
-          relatedIssueId: issueId,
-        },
-        ...prev,
-      ]);
+    if (!targetIssue) return;
+
+    const updatedTimeline = targetIssue.timeline.map((step) => {
+      if (newStatus === 'under_review' && step.step <= 2) {
+        return { ...step, isCompleted: true, isCurrent: step.step === 2, timestamp: step.timestamp || new Date().toISOString(), notes: note || step.notes };
+      }
+      if (newStatus === 'assigned' && step.step <= 3) {
+        return { ...step, isCompleted: true, isCurrent: step.step === 3, timestamp: step.timestamp || new Date().toISOString(), notes: note || step.notes };
+      }
+      if (newStatus === 'in_progress' && step.step <= 4) {
+        return { ...step, isCompleted: true, isCurrent: step.step === 4, timestamp: step.timestamp || new Date().toISOString(), notes: note || step.notes };
+      }
+      if (newStatus === 'resolved') {
+        return { ...step, isCompleted: true, isCurrent: step.step === 5, timestamp: step.timestamp || new Date().toISOString(), notes: note || step.notes };
+      }
+      return step;
+    });
+
+    const newLog = {
+      id: `log-${Date.now()}`,
+      title: `Status Changed to ${newStatus.replace('_', ' ').toUpperCase()}`,
+      timestamp: new Date().toISOString(),
+      author: user?.name || 'Municipal Officer',
+      details: note || `Ticket updated to ${newStatus}.`,
+    };
+
+    const updateData = {
+      status: newStatus,
+      resolutionNotes: newStatus === 'resolved' ? note || targetIssue.resolutionNotes : targetIssue.resolutionNotes,
+      resolutionPhoto: resolutionPhoto || targetIssue.resolutionPhoto,
+      timeline: updatedTimeline,
+      activityLogs: [newLog, ...targetIssue.activityLogs],
+    };
+
+    await updateDoc(doc(db, 'issues', issueId), updateData);
+
+    if (targetIssue.reporterId) {
+      await addDoc(collection(db, 'users', targetIssue.reporterId, 'notifications'), {
+        title: `Status Update: ${targetIssue.trackingNumber}`,
+        message: `Ticket "${targetIssue.title}" status changed to ${newStatus.replace('_', ' ').toUpperCase()}. ${note || ''}`,
+        timestamp: new Date().toISOString(),
+        isRead: false,
+        type: newStatus === 'resolved' ? 'resolution' : 'status_change',
+        relatedIssueId: issueId,
+      });
     }
   };
 
-  const assignResponder = (issueId, responderId) => {
+  const assignResponder = async (issueId, responderId) => {
     const responder =
       INITIAL_RESPONDERS.find((r) => r.id === responderId) ||
       INITIAL_RESPONDERS[0];
+      
+    const newLog = {
+      id: `log-${Date.now()}`,
+      title: `Assigned to ${responder.name}`,
+      timestamp: new Date().toISOString(),
+      author: user?.name || 'Ward Command',
+      details: `Assigned to ${responder.name} (${responder.department}).`,
+    };
 
-    setIssues((prev) =>
-      prev.map((issue) => {
-        if (issue.id !== issueId) return issue;
-        return {
-          ...issue,
-          status: 'assigned',
-          assignedResponder: responder,
-          activityLogs: [
-            {
-              id: `log-${Date.now()}`,
-              title: `Assigned to ${responder.name}`,
-              timestamp: 'Just now',
-              author: adminAuth?.adminUser?.name || 'Ward Command',
-              details: `Assigned to ${responder.name} (${responder.department}).`,
-            },
-            ...issue.activityLogs,
-          ],
-        };
-      })
-    );
+    await updateDoc(doc(db, 'issues', issueId), {
+      status: 'assigned',
+      assignedResponder: responder,
+      activityLogs: arrayUnion(newLog)
+    });
   };
 
-  const upvoteIssue = (issueId) => {
-    setIssues((prev) =>
-      prev.map((issue) => {
-        if (issue.id !== issueId) return issue;
-        const willBeUpvoted = !issue.hasUpvoted;
-        return {
-          ...issue,
-          upvotes: willBeUpvoted ? issue.upvotes + 1 : issue.upvotes - 1,
-          hasUpvoted: willBeUpvoted,
-          impactScore: Math.min(
-            100,
-            issue.impactScore + (willBeUpvoted ? 2 : -2)
-          ),
-        };
-      })
-    );
+  const upvoteIssue = async (issueId) => {
+    const issue = issues.find(i => i.id === issueId);
+    if (!issue) return;
+    
+    // In a real app we'd track who upvoted to prevent multiple upvotes.
+    // For simplicity, we just increment/decrement.
+    const willBeUpvoted = !issue.hasUpvoted;
+    
+    await updateDoc(doc(db, 'issues', issueId), {
+      upvotes: willBeUpvoted ? issue.upvotes + 1 : issue.upvotes - 1,
+      hasUpvoted: willBeUpvoted,
+      impactScore: Math.min(100, issue.impactScore + (willBeUpvoted ? 2 : -2))
+    });
   };
 
-  const markNotificationRead = (notifId) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === notifId ? { ...n, isRead: true } : n))
-    );
+  const markNotificationRead = async (notifId) => {
+    if (!user) return;
+    await updateDoc(doc(db, 'users', user.uid, 'notifications', notifId), {
+      isRead: true
+    });
   };
 
-  const markAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  const markAllNotificationsRead = async () => {
+    if (!user) return;
+    notifications.forEach(async (n) => {
+      if (!n.isRead) {
+        await updateDoc(doc(db, 'users', user.uid, 'notifications', n.id), {
+          isRead: true
+        });
+      }
+    });
   };
 
   const openIssueDetail = (issueId) => {
@@ -526,9 +395,8 @@ export const AppProvider = ({ children }) => {
         setPortal,
         adminView,
         setAdminView,
-        adminAuth,
-        adminUser: adminAuth?.adminUser,
-        loginAdmin,
+        user,
+        loadingAuth,
         logoutAdmin,
         navigateToAdmin,
         navigateToCitizen,
