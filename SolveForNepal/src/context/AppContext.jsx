@@ -211,13 +211,8 @@ export const AppProvider = ({ children }) => {
       reportedAt: new Date().toISOString(),
       reporterName: user?.name || 'Citizen User',
       reporterId: user?.uid || '',
-      reporterPhone: issueInput.reporterPhone || '+977 9841234567',
-      images:
-        issueInput.images && issueInput.images.length > 0
-          ? issueInput.images
-          : [
-              'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800&auto=format&fit=crop&q=80',
-            ],
+      reporterPhone: issueInput.reporterPhone || '',
+      images: issueInput.images || [],
       upvotes: 1,
       impactScore:
         issueInput.severity === 'critical'
@@ -306,8 +301,8 @@ export const AppProvider = ({ children }) => {
 
     const updateData = {
       status: newStatus,
-      resolutionNotes: newStatus === 'resolved' ? note || targetIssue.resolutionNotes : targetIssue.resolutionNotes,
-      resolutionPhoto: resolutionPhoto || targetIssue.resolutionPhoto,
+      resolutionNotes: newStatus === 'resolved' ? note || targetIssue.resolutionNotes || null : targetIssue.resolutionNotes || null,
+      resolutionPhoto: resolutionPhoto || targetIssue.resolutionPhoto || null,
       timeline: updatedTimeline,
       activityLogs: [newLog, ...targetIssue.activityLogs],
     };

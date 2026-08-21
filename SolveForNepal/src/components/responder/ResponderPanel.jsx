@@ -18,18 +18,17 @@ import { StatusBadge } from '../common/StatusBadge';
 import { SeverityBadge } from '../common/SeverityBadge';
 
 export const ResponderPanel = () => {
-  const { issues, updateIssueStatus, openIssueDetail } = useApp();
+  const { issues, updateIssueStatus, openIssueDetail, assignResponder } = useApp();
 
-  const [activeTab, setActiveTab] = useState('assigned');
+  const [activeTab, setActiveTab] = useState('pending');
   const [resolutionModalIssue, setResolutionModalIssue] = useState(null);
   const [resolutionNotes, setResolutionNotes] = useState('');
-  const [resolutionPhoto, setResolutionPhoto] = useState(
-    'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=800&auto=format&fit=crop&q=80'
-  );
+  const [resolutionPhoto, setResolutionPhoto] = useState('');
 
   const activeResponder = INITIAL_RESPONDERS[0]; // Ramesh Shrestha (KMC Ward 10)
 
   const responderIssues = issues.filter((i) => {
+    if (activeTab === 'pending') return i.status === 'pending';
     if (activeTab === 'assigned') return i.status === 'assigned';
     if (activeTab === 'in_progress') return i.status === 'in_progress';
     return true;
@@ -51,7 +50,7 @@ export const ResponderPanel = () => {
       resolutionModalIssue.id,
       'resolved',
       resolutionNotes || 'Hazard cleared and verified by municipal crew.',
-      resolutionPhoto
+      resolutionPhoto || null
     );
 
     try {
@@ -63,9 +62,20 @@ export const ResponderPanel = () => {
     } catch {
       // ignore
     }
-
     setResolutionModalIssue(null);
     setResolutionNotes('');
+    setResolutionPhoto('');
+  };
+
+  const handleResolutionPhotoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setResolutionPhoto(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   return (
@@ -121,13 +131,24 @@ export const ResponderPanel = () => {
       </div>
 
       {/* Task Queue Tabs */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs mb-6 flex items-center justify-between overflow-x-auto">
+        <div className="flex items-center gap-2 whitespace-nowrap">
+          <button
+            onClick={() => setActiveTab('pending')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              activeTab === 'pending'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            New Requests (
+            {issues.filter((i) => i.status === 'pending').length})
+          </button>
           <button
             onClick={() => setActiveTab('assigned')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === 'assigned'
-                ? 'bg-[#dc2626] text-white shadow-xs'
+                ? 'bg-indigo-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
@@ -138,7 +159,7 @@ export const ResponderPanel = () => {
             onClick={() => setActiveTab('in_progress')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === 'in_progress'
-                ? 'bg-[#dc2626] text-white shadow-xs'
+                ? 'bg-indigo-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
@@ -149,11 +170,11 @@ export const ResponderPanel = () => {
             onClick={() => setActiveTab('all')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
               activeTab === 'all'
-                ? 'bg-[#dc2626] text-white shadow-xs'
+                ? 'bg-indigo-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
-            All Assigned ({issues.length})
+            All Reports ({issues.length})
           </button>
         </div>
       </div>
@@ -219,6 +240,16 @@ export const ResponderPanel = () => {
                     <Phone className="w-3.5 h-3.5 text-[#dc2626]" />
                     <span>Call Citizen</span>
                   </a>
+                )}
+
+                {issue.status === 'pending' && (
+                  <button
+                    onClick={() => assignResponder(issue.id, INITIAL_RESPONDERS[0].id)}
+                    className="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium shadow-xs flex items-center justify-center gap-1.5"
+                  >
+                    <User className="w-3.5 h-3.5" />
+                    <span>Assign Team</span>
+                  </button>
                 )}
 
                 {issue.status === 'assigned' && (
@@ -291,20 +322,35 @@ export const ResponderPanel = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-900 mb-1">
-                  Post-Resolution Proof Photo URL
+                  Post-Resolution Proof Photo (Optional)
                 </label>
-                <input
-                  type="url"
-                  value={resolutionPhoto}
-                  onChange={(e) => setResolutionPhoto(e.target.value)}
-                  className="w-full p-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#dc2626] text-slate-900"
-                />
-                <div className="mt-2 h-28 rounded-lg overflow-hidden border border-slate-200">
-                  <img
-                    src={resolutionPhoto}
-                    alt="Resolved evidence"
-                    className="w-full h-full object-cover"
-                  />
+                <div className="flex flex-col gap-2">
+                  <label className="w-full flex items-center justify-center gap-2 p-3 text-xs bg-slate-50 border border-slate-200 border-dashed rounded-lg cursor-pointer hover:bg-slate-100 text-slate-600 transition-colors">
+                    <Upload className="w-4 h-4 text-slate-400" />
+                    <span>Upload Proof Photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleResolutionPhotoUpload}
+                    />
+                  </label>
+                  {resolutionPhoto && (
+                    <div className="mt-2 h-28 rounded-lg overflow-hidden border border-slate-200 relative">
+                      <img
+                        src={resolutionPhoto}
+                        alt="Resolved evidence"
+                        className="w-full h-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setResolutionPhoto('')}
+                        className="absolute top-2 right-2 bg-black/50 text-white rounded-full p-1 hover:bg-black/70"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 

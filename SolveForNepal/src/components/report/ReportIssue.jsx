@@ -24,7 +24,7 @@ import { CATEGORIES_DATA, KATHMANDU_WARDS } from '../../data/initialData';
 import { MapLeaflet } from '../map/MapLeaflet';
 
 export const ReportIssue = () => {
-  const { addNewIssue, openIssueDetail, setCurrentView } = useApp();
+  const { addNewIssue, openIssueDetail, setCurrentView, user } = useApp();
 
   const [category, setCategory] = useState('waste');
   const [title, setTitle] = useState('');
@@ -41,11 +41,9 @@ export const ReportIssue = () => {
     lat: 27.6915,
     lng: 85.342,
   });
-  const [reporterName, setReporterName] = useState('Citizen User');
-  const [reporterPhone, setReporterPhone] = useState('+977 9841234567');
-  const [images, setImages] = useState([
-    'https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=800&auto=format&fit=crop&q=80',
-  ]);
+  const [reporterName, setReporterName] = useState(user?.name || 'Citizen User');
+  const [reporterPhone, setReporterPhone] = useState('');
+  const [images, setImages] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [previewSuccess, setPreviewSuccess] = useState(false);

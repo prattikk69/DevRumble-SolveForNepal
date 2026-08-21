@@ -66,7 +66,7 @@ const CitizenLayout = () => {
       {/* Main Content Workspace */}
       <main
         id="citizenMainContentWorkspace"
-        className="flex-1 md:pl-72 pt-16 pb-20 md:pb-8 px-4 md:px-8 transition-all"
+        className="flex-1 md:ml-72 pt-16 pb-20 md:pb-8 px-4 md:px-8 transition-all"
       >
         <div className="py-6">{renderCurrentView()}</div>
       </main>
@@ -92,7 +92,7 @@ const RootRouter = () => {
   }
 
   if (portal === 'admin') {
-    return <AdminLayout onExitToCitizen={() => navigateToCitizen('dashboard')} />;
+    return <AdminLayout />;
   }
 
   return <CitizenLayout />;

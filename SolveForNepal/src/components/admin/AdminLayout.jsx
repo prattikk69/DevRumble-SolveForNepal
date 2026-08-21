@@ -9,7 +9,7 @@ import { AdminRoster } from './AdminRoster';
 import { AdminSettings } from './AdminSettings';
 import { IssueDetail } from '../detail/IssueDetail';
 
-export const AdminLayout = ({ onExitToCitizen }) => {
+export const AdminLayout = () => {
   const { user, adminView, setAdminView } = useApp();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
@@ -20,7 +20,7 @@ export const AdminLayout = ({ onExitToCitizen }) => {
         <div className="text-center">
           <h2 className="text-xl font-bold mb-2">Access Denied</h2>
           <p>You do not have administrative privileges.</p>
-          <button onClick={onExitToCitizen} className="mt-4 text-emerald-600 underline">Return to Citizen Portal</button>
+          <a href="#/" className="mt-4 inline-block text-emerald-600 underline">Return to Citizen Portal</a>
         </div>
       </div>
     );
@@ -53,7 +53,6 @@ export const AdminLayout = ({ onExitToCitizen }) => {
       {/* Desktop Persistent Admin Sidebar */}
       <AdminSidebar
         className="hidden md:flex"
-        onExitToCitizen={onExitToCitizen}
       />
 
       {/* Mobile Drawer Admin Sidebar */}
@@ -69,7 +68,6 @@ export const AdminLayout = ({ onExitToCitizen }) => {
           >
             <AdminSidebar
               onNavigate={() => setIsMobileSidebarOpen(false)}
-              onExitToCitizen={onExitToCitizen}
             />
           </div>
         </div>
@@ -78,13 +76,12 @@ export const AdminLayout = ({ onExitToCitizen }) => {
       {/* Admin Top Header */}
       <AdminHeader
         onMobileMenuToggle={() => setIsMobileSidebarOpen(true)}
-        onExitToCitizen={onExitToCitizen}
       />
 
       {/* Main Admin Content Workspace */}
       <main
         id="adminMainWorkspace"
-        className="flex-1 md:pl-72 pt-16 pb-12 px-4 md:px-8 transition-all"
+        className="flex-1 md:ml-72 pt-16 pb-12 px-4 md:px-8 transition-all"
       >
         <div className="py-6">{renderAdminView()}</div>
       </main>

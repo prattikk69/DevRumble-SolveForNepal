@@ -111,20 +111,26 @@ export const Header = ({ onMobileMenuToggle }) => {
 
       {/* Right Controls & Actions */}
       <div className="flex items-center gap-2 md:gap-4">
+        {user?.name && (
+          <div className="hidden md:flex items-center text-sm font-medium text-slate-700 mr-2">
+            Welcome, {user.name.split(' ')[0]}
+          </div>
+        )}
+        
         {/* Quick Report Trigger */}
         <button
           id="headerQuickReportBtn"
           onClick={() => setCurrentView('report-issue')}
-          className="hidden sm:flex items-center gap-1.5 bg-[#dc2626] text-white text-xs font-medium px-3.5 py-1.5 rounded-lg shadow-sm hover:bg-[#b91c1c] active:scale-[0.98] transition-all"
+          className="hidden sm:flex items-center gap-1.5 bg-indigo-600 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-md shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.98] transition-all"
         >
           <Plus className="w-4 h-4" />
-          <span>+ Report Issue</span>
+          <span>Report Issue</span>
         </button>
 
         {user?.role === 'admin' && (
           <button
             onClick={() => navigateToAdmin('overview')}
-            className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 shadow-xs transition-all"
+            className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-sm transition-all"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
             <span className="hidden sm:inline">Admin Panel</span>

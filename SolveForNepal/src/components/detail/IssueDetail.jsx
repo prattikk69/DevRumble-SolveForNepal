@@ -255,7 +255,7 @@ export const IssueDetail = ({ onBack }) => {
           >
             <div>
               <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-                Citizen Statement & Hazard Description
+                Statement from {selectedIssue.reporterName || 'Citizen'}
               </h3>
               <p className="text-sm text-slate-800 leading-relaxed">
                 {selectedIssue.description}
@@ -345,68 +345,74 @@ export const IssueDetail = ({ onBack }) => {
                   <span>Call Officer ({selectedIssue.assignedResponder.phone})</span>
                 </a>
               </div>
-            ) : (
+            ) : currentRole === 'admin' ? (
               <div className="text-center py-4 space-y-2">
                 <p className="text-xs text-slate-500">
                   No official responder assigned yet.
                 </p>
                 <button
                   onClick={() => assignResponder(selectedIssue.id, INITIAL_RESPONDERS[0].id)}
-                  className="w-full py-2 bg-[#dc2626] text-white rounded-lg text-xs font-medium hover:bg-[#b91c1c]"
+                  className="w-full py-2 bg-indigo-600 text-white rounded-lg text-xs font-medium hover:bg-indigo-700"
                 >
-                  Auto-Assign KMC Quick Unit
+                  Auto-Assign Quick Unit
                 </button>
+              </div>
+            ) : (
+              <div className="text-center py-4">
+                <p className="text-xs text-slate-500">Awaiting official assignment.</p>
               </div>
             )}
           </div>
 
           {/* Municipal Field Controls (For Responder or Ward Admin) */}
-          <div
-            id="municipalActionCard"
-            className="bg-slate-50 p-6 rounded-xl border border-slate-200 shadow-xs space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <Shield className="w-4 h-4 text-[#dc2626]" />
-                <span>Authority Controls</span>
-              </h3>
-              <span className="text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded font-semibold uppercase text-slate-600">
-                {currentRole}
-              </span>
-            </div>
+          {currentRole === 'admin' && (
+            <div
+              id="municipalActionCard"
+              className="bg-slate-50 p-6 rounded-xl border border-slate-200 shadow-xs space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Shield className="w-4 h-4 text-indigo-600" />
+                  <span>Authority Controls</span>
+                </h3>
+                <span className="text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded font-semibold uppercase text-slate-600">
+                  {currentRole}
+                </span>
+              </div>
 
-            <div className="space-y-2">
-              <p className="text-xs text-slate-600">
-                Update progress status of this civic ticket:
-              </p>
+              <div className="space-y-2">
+                <p className="text-xs text-slate-600">
+                  Update progress status of this civic ticket:
+                </p>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => handleApplyStatusChange('in_progress')}
-                  className="py-2 px-3 bg-white hover:bg-amber-50 border border-slate-200 text-amber-900 font-medium text-xs rounded-lg transition-all shadow-2xs"
-                >
-                  Mark In Progress
-                </button>
-                <button
-                  onClick={() => handleApplyStatusChange('resolved')}
-                  className="py-2 px-3 bg-[#dc2626] hover:bg-[#b91c1c] text-white font-medium text-xs rounded-lg transition-all shadow-2xs"
-                >
-                  Mark Resolved ✓
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => handleApplyStatusChange('in_progress')}
+                    className="py-2 px-3 bg-white hover:bg-amber-50 border border-slate-200 text-amber-900 font-medium text-xs rounded-lg transition-all shadow-2xs"
+                  >
+                    Mark In Progress
+                  </button>
+                  <button
+                    onClick={() => handleApplyStatusChange('resolved')}
+                    className="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs rounded-lg transition-all shadow-2xs"
+                  >
+                    Mark Resolved ✓
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Status Note input */}
+              <div>
+                <input
+                  type="text"
+                  placeholder="Add official progress update note..."
+                  value={newStatusNote}
+                  onChange={(e) => setNewStatusNote(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-600 text-slate-900 placeholder:text-slate-400"
+                />
               </div>
             </div>
-
-            {/* Quick Status Note input */}
-            <div>
-              <input
-                type="text"
-                placeholder="Add official progress update note..."
-                value={newStatusNote}
-                onChange={(e) => setNewStatusNote(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#dc2626] text-slate-900 placeholder:text-slate-400"
-              />
-            </div>
-          </div>
+          )}
 
           {/* Activity Logs & Audit History */}
           <div

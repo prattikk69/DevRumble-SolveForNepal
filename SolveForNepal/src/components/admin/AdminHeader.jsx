@@ -63,17 +63,6 @@ export const AdminHeader = ({ onMobileMenuToggle, onExitToCitizen }) => {
           </div>
         )}
 
-        {/* Exit to Citizen Portal Button */}
-        <button
-          id="exitToCitizenBtn"
-          onClick={onExitToCitizen}
-          className="hidden sm:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-700 transition-all hover:text-white"
-          title="Switch to public citizen view"
-        >
-          <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-          <span>Citizen Portal</span>
-        </button>
-
         {/* Admin Officer Profile Card */}
         <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
           <div className="w-8 h-8 rounded-lg overflow-hidden border border-slate-700 bg-slate-800 flex items-center justify-center">

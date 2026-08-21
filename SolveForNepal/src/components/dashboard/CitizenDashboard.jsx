@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   ClipboardList,
   Hourglass,
@@ -6,21 +6,49 @@ import {
   CheckCircle2,
   MapPin,
   Plus,
+  Upload,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { StatCard } from './StatCard';
 import { NearbyIssuesList } from './NearbyIssuesList';
 import { RecentReportsList } from './RecentReportsList';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '../../firebase';
 
 export const CitizenDashboard = () => {
-  const { stats, setCurrentView, userLocation, setSelectedCategoryFilter } =
+  const { stats, setCurrentView, userLocation, setSelectedCategoryFilter, user, setUser } =
     useApp();
+  const fileInputRef = useRef(null);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
     if (hour < 17) return 'Good afternoon';
     return 'Good evening';
+  };
+
+  const handleAvatarUpload = (event) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const base64String = reader.result;
+        try {
+          if (user?.uid) {
+            await updateDoc(doc(db, 'users', user.uid), {
+              avatar: base64String
+            });
+            // AppContext will not immediately update the `user` state if it doesn't listen to the doc, 
+            // so we might need to manually update it locally or let a reload handle it.
+            // Assuming AppContext only fetches on auth state change.
+            setUser({ ...user, avatar: base64String });
+          }
+        } catch (error) {
+          console.error("Error updating avatar:", error);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   return (
@@ -33,12 +61,23 @@ export const CitizenDashboard = () => {
         <div id="citizenGreetingProfile" className="flex items-center gap-4">
           <div
             id="citizenAvatarFrame"
-            className="w-12 h-12 md:w-14 md:h-14 rounded-full overflow-hidden shadow-xs border border-slate-200 flex-shrink-0"
+            className="w-16 h-16 rounded-full overflow-hidden shadow-xs border-2 border-indigo-100 flex-shrink-0 relative group cursor-pointer"
+            onClick={() => fileInputRef.current?.click()}
           >
             <img
-              src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&auto=format&fit=crop&q=80"
+              src={user?.avatar || "https://ui-avatars.com/api/?name=" + (user?.name || "Citizen") + "&background=c7d2fe&color=3730a3"}
               alt="Citizen Avatar"
               className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <Upload className="w-5 h-5 text-white" />
+            </div>
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              className="hidden" 
+              accept="image/*" 
+              onChange={handleAvatarUpload} 
             />
           </div>
           <div>
@@ -46,7 +85,7 @@ export const CitizenDashboard = () => {
               {getGreeting()}
             </p>
             <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
-              Citizen Portal
+              {user?.name || 'Citizen'}
             </h1>
           </div>
         </div>
@@ -63,10 +102,10 @@ export const CitizenDashboard = () => {
           <button
             id="dashboardReportActionBtn"
             onClick={() => setCurrentView('report-issue')}
-            className="flex-1 md:flex-initial bg-[#dc2626] text-white px-5 py-2 rounded-lg font-medium text-xs md:text-sm shadow-sm hover:bg-[#b91c1c] active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            className="flex-1 md:flex-initial bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold text-xs md:text-sm shadow-md shadow-indigo-200 hover:bg-indigo-700 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
           >
-            <Plus className="w-4 h-4" />
-            <span>+ Report Issue</span>
+            <Plus className="w-5 h-5" />
+            <span>Report Issue</span>
           </button>
         </div>
       </section>
